@@ -1300,6 +1300,25 @@
         <span class="bp">self</span><span class="o">.</span><span class="n">update_tile_source</span><span class="p">()</span></div>
 
 
+<div class="viewcode-block" id="Plot2D.reset_tile_band">
+<a class="viewcode-back" href="../../../api/generated/anyplotlib.Plot2D.html#anyplotlib.plot2d.Plot2D.reset_tile_band">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">reset_tile_band</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Forget the band the tile bytes are encoded over, so the next frame</span>
+<span class="sd">        (``set_data`` or ``update_tile_source``) derives it from its own range.</span>
+
+<span class="sd">        The band is fixed from the first frame and then held, which is what keeps</span>
+<span class="sd">        a contrast change to a LUT re-window. That is right while frames come from</span>
+<span class="sd">        one source, and wrong when the source changes underneath the plot: a</span>
+<span class="sd">        detector binned 4 x 4 has 16 times the counts, so over the held band every</span>
+<span class="sd">        pixel clips to the top code, and a display window set for the new frames</span>
+<span class="sd">        draws them black. Call this when the plot starts showing a different</span>
+<span class="sd">        dataset; tile mode, the zoom and the detail tile are kept. A no-op off</span>
+<span class="sd">        tile mode.&quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">_tile_on</span><span class="p">:</span>
+            <span class="k">return</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_state</span><span class="p">[</span><span class="s2">&quot;raw_min&quot;</span><span class="p">],</span> <span class="bp">self</span><span class="o">.</span><span class="n">_state</span><span class="p">[</span><span class="s2">&quot;raw_max&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="kc">None</span></div>
+
+
     <span class="k">def</span><span class="w"> </span><span class="nf">_tile_quant_clim</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
 <span class="w">        </span><span class="sd">&quot;&quot;&quot;The FIXED quantisation band (raw_min/raw_max) the tile bytes are encoded</span>
 <span class="sd">        over, so a contrast change re-windows in the LUT without re-encoding pixels.</span>

@@ -2714,6 +2714,26 @@ disagree. Raises if the plot is not in tile mode or the range is degenerate.</p>
 
 <dl class="py method">
 <dt class="sig sig-object py">
+<span class="sig-name descname"><span class="pre">reset_tile_band</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../_modules/anyplotlib/plot2d/_plot2d.html#Plot2D.reset_tile_band"><span class="viewcode-link"><span class="pre">[source]</span></span></a></dt>
+<dd><p>Forget the band the tile bytes are encoded over, so the next frame
+(<code class="docutils literal notranslate"><span class="pre">set_data</span></code> or <code class="docutils literal notranslate"><span class="pre">update_tile_source</span></code>) derives it from its own range.</p>
+<p>The band is fixed from the first frame and then held, which is what keeps
+a contrast change to a LUT re-window. That is right while frames come from
+one source, and wrong when the source changes underneath the plot: a
+detector binned 4 x 4 has 16 times the counts, so over the held band every
+pixel clips to the top code, and a display window set for the new frames
+draws them black. Call this when the plot starts showing a different
+dataset; tile mode, the zoom and the detail tile are kept. A no-op off
+tile mode.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>None</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py">
 <span class="sig-name descname"><span class="pre">to_state_dict</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../_modules/anyplotlib/plot2d/_plot2d.html#Plot2D.to_state_dict"><span class="viewcode-link"><span class="pre">[source]</span></span></a></dt>
 <dd><p>Return a JSON-serialisable copy of the current state.</p>
 <p>On the binary-transport path <code class="docutils literal notranslate"><span class="pre">_state[&quot;image_b64&quot;]</span></code> may hold a tiny
