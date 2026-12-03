@@ -1,0 +1,1 @@
+:meth:`Plot2D.reset_tile_band` forgets the band tile-mode pixels are encoded over, so the next frame brings its own: for a plot that starts showing a different dataset, whose range the held band would clip (a binned view drew black).

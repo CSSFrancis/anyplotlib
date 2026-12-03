@@ -582,3 +582,39 @@ class TestTiledRenderCanvas:
         assert info["right"] > info["left"] + 30, (
             f"detail tile split not visible over the overview: {info}")
         assert info["left"] > 100, f"tile not shown — base(0.3~77) leaked: {info}"
+
+
+class TestResetTileBand:
+    """`reset_tile_band` — forget the held band when the plot starts showing a
+    different dataset, so its frames are encoded over their own range. Without it
+    a binned view (16 times the counts) clipped to the top code everywhere and a
+    display window set for it drew black (SpyDE's "binning turns the signal
+    black")."""
+
+    @staticmethod
+    def _tiled(scale=1000.0):
+        frame = np.random.RandomState(0).rand(2048, 2048).astype(np.float32) * scale
+        return apl.subplots(1, 1)[1].imshow(frame)
+
+    def test_without_a_reset_a_brighter_dataset_keeps_the_old_band(self):
+        p = self._tiled()
+        band = (p._state["raw_min"], p._state["raw_max"])
+        p.set_data(np.random.RandomState(1).rand(2048, 2048).astype(np.float32) * 16000.0)
+        assert (p._state["raw_min"], p._state["raw_max"]) == band
+
+    @pytest.mark.parametrize("side", [2048, 512])
+    def test_after_a_reset_the_next_frame_brings_its_own_band(self, side):
+        p = self._tiled()
+        before = base64.b64decode(p.resolve_pixel_tokens(p.to_state_dict())["image_b64"])
+        p.reset_tile_band()
+        p.set_data(np.random.RandomState(1).rand(side, side).astype(np.float32) * 16000.0)
+        lo, hi = p._state["raw_min"], p._state["raw_max"]
+        assert lo is not None and hi is not None and hi > 4000.0, (lo, hi)
+        assert p._tile_on, "tile mode, the zoom and the detail tile are kept"
+        after = base64.b64decode(p.resolve_pixel_tokens(p.to_state_dict())["image_b64"])
+        assert after != before
+
+    def test_is_a_no_op_off_tile_mode(self):
+        p = apl.subplots(1, 1)[1].imshow(np.zeros((64, 64), np.float32))
+        p.reset_tile_band()
+        assert not p._tile_on
