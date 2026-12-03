@@ -29,8 +29,7 @@ jobs:
   # broken cross-references and bad docstrings are caught before merge.
   build:
     name: Build docs
-    # ubuntu-24.04, not -latest: Playwright 1.58 cannot install Chromium on 26.04.
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
 
     steps:
       - name: Checkout repository
@@ -91,8 +90,7 @@ jobs:
   deploy:
     name: Deploy docs
     needs: build
-    # ubuntu-24.04, not -latest: Playwright 1.58 cannot install Chromium on 26.04.
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     # Skip deployment for pull requests.
     if: github.event_name != 'pull_request'
 

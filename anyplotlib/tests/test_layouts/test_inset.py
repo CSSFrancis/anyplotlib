@@ -425,7 +425,7 @@ def test_repr():
 # Visual regression tests
 # ─────────────────────────────────────────────────────────────────────────────
 
-BASELINES = pathlib.Path(__file__).parent / "baselines"
+BASELINES = pathlib.Path(__file__).parent.parent / "baselines"
 
 
 def _check(name: str, arr: np.ndarray, update: bool) -> None:
