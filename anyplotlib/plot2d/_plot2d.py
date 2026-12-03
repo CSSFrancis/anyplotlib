@@ -834,6 +834,22 @@ class Plot2D(_BasePlot, _PanelMixin, _MarkerMixin):
         # pushes — so the band and the bytes it describes ship together.
         self.update_tile_source()
 
+    def reset_tile_band(self) -> None:
+        """Forget the band the tile bytes are encoded over, so the next frame
+        (``set_data`` or ``update_tile_source``) derives it from its own range.
+
+        The band is fixed from the first frame and then held, which is what keeps
+        a contrast change to a LUT re-window. That is right while frames come from
+        one source, and wrong when the source changes underneath the plot: a
+        detector binned 4 x 4 has 16 times the counts, so over the held band every
+        pixel clips to the top code, and a display window set for the new frames
+        draws them black. Call this when the plot starts showing a different
+        dataset; tile mode, the zoom and the detail tile are kept. A no-op off
+        tile mode."""
+        if not self._tile_on:
+            return
+        self._state["raw_min"], self._state["raw_max"] = None, None
+
     def _tile_quant_clim(self):
         """The FIXED quantisation band (raw_min/raw_max) the tile bytes are encoded
         over, so a contrast change re-windows in the LUT without re-encoding pixels.
