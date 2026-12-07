@@ -19,6 +19,7 @@ import zlib
 from anyplotlib._binary_frame import encode_frame
 
 _figures: dict[str, object] = {}   # fig_id -> Figure
+_observers: dict[str, tuple] = {}  # fig_id -> (trait observer, trait names)
 
 # Opt-in binary transport for large image pixels (Electron host only). When on,
 # the big ``image_b64`` / ``overlay_mask_b64`` pixel traits are shipped as a raw
@@ -127,21 +128,46 @@ def _route_change(fig_id: str, name: str, value) -> None:
 
 
 def register(fig) -> str:
-    """Register *fig* for bidirectional state sync and return its fig_id."""
+    """Register *fig* for bidirectional state sync and return its fig_id.
+
+    The registration holds *fig* until :func:`unregister`, which closing the
+    figure (:meth:`~anyplotlib.Figure.close`) calls.
+    """
     fig_id = uuid.uuid4().hex[:8]
     _figures[fig_id] = fig
 
     def _on_change(change):
         _route_change(fig_id, change["name"], change["new"])
 
+    names = []
     for name in fig.traits(sync=True):
         if not name.startswith("_"):
             try:
                 fig.observe(_on_change, names=[name])
+                names.append(name)
             except Exception:
                 pass
+    _observers[fig_id] = (_on_change, names)
+
+    on_close = getattr(fig, "on_close", None)
+    if on_close is not None:
+        # Only the id is captured: the handler lives on the figure itself.
+        on_close(lambda event: unregister(fig_id))
 
     return fig_id
+
+
+def unregister(fig_id: str) -> None:
+    """Stop syncing the figure registered as *fig_id* and drop the hold on it."""
+    fig = _figures.pop(fig_id, None)
+    handler, names = _observers.pop(fig_id, (None, ()))
+    if fig is None or handler is None:
+        return
+    for name in names:
+        try:
+            fig.unobserve(handler, names=[name])
+        except Exception:
+            pass
 
 
 def resize_figure(fig_id: str, width: int, height: int) -> None:
