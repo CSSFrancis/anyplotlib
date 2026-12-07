@@ -111,9 +111,9 @@ Rule 5 – Text never clips.  Optional gutters earn real layout space:
 > `pointer_move` emit, and `_doDrag2d` returns before its
 > `_viewStateJson`/`save_changes()` tail. The in-progress stroke lives in
 > `p._brushLive` (a per-panel scratch), NOT in `p.state.overlay_widgets`: the
-> panel trait is deliberately stale for the whole stroke, so any unrelated
-> `save_changes()` re-fires `change:panel_<id>_json` and would replace `p.state`
-> — wiping a stroke held there (a `pointer_leave` at the panel edge is enough).
+> panel trait is deliberately stale for the whole stroke, so a push of that
+> trait fires `change:panel_<id>_json` and would replace `p.state` — wiping a
+> stroke held there.
 > `drawOverlay2d` prefers the scratch; the mouseup handler calls `_brushCommit`
 > and the existing generic branch pushes + emits exactly ONCE per stroke.
 

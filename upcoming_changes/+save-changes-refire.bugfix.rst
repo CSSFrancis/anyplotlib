@@ -1,0 +1,1 @@
+Fixed the standalone and Electron figure page re-running every change listener on each ``save_changes()``, which made a 3-D orbit drag re-read the panel's geometry and draw the panel twice per pointer move, and could revert interaction state from a stale panel trait.

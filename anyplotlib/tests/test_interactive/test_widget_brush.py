@@ -525,11 +525,10 @@ class TestPainting:
 
     def test_a_model_echo_mid_stroke_does_not_wipe_it(self, interact_page):
         """The panel trait stays STALE for the whole stroke — that is the point of
-        emitting once on release. So any unrelated ``save_changes()`` re-fires
+        emitting once on release. So a push of the panel trait mid-stroke fires
         ``change:panel_<id>_json`` and replaces ``p.state`` from that stale value.
         The stroke therefore cannot live in ``p.state``; it lives in a per-panel
-        scratch. In normal use a ``pointer_leave`` emit (cursor crossing the panel
-        edge while painting) is enough to trigger this."""
+        scratch."""
         fig, plot, brush, page = _setup(interact_page)
         geom = _brush_geom(page, plot._id, brush.id)
         rect = _overlay_rect(page)
@@ -541,7 +540,9 @@ class TestPainting:
         page.keyboard.down("Shift")
         page.mouse.down()
         page.mouse.move(xm, ym, steps=8)
-        page.evaluate("() => window._aplModel.save_changes()")   # the echo
+        page.evaluate(                                           # the echo
+            "(key) => window._aplModel.set(key, window._aplModel.get(key))",
+            f"panel_{plot._id}_json")
         page.mouse.move(x1, y1, steps=8)
         page.mouse.up()
         page.keyboard.up("Shift")
@@ -631,11 +632,10 @@ class TestClassColours:
         # The second stroke is driven by hand rather than through _paint, because
         # the ORDER matters and it is not the brush's doing: Figure._push_widget
         # deliberately never writes panel_<id>_json (see its docstring), so the
-        # panel trait stays stale after a targeted widget update — and the very
-        # next `save_changes()` from anything (here the Shift key_down emit)
-        # re-fires change:panel_<id>_json and reverts it. So press Shift FIRST,
-        # then push the class, then drag. This exposure is pre-existing and
-        # applies to every widget's targeted updates, not just this one.
+        # panel trait stays stale after a targeted widget update, and the next
+        # push of that trait reverts it. So press Shift FIRST, then push the
+        # class, then drag. This exposure applies to every widget's targeted
+        # updates, not just this one.
         x0, y0 = _img_to_page(geom, rect, 12, 44)
         x1, y1 = _img_to_page(geom, rect, 52, 44)
         page.mouse.move(x0, y0)

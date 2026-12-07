@@ -6974,8 +6974,8 @@ fn fs(in : VsOut) -> @location(0) vec4<f32> {
           ws.position = Math.max(planeDrag.lo,
             Math.min(planeDrag.hi, planeDrag.start + delta));
           draw3d(p);
-          // Write fresh state BEFORE emitting so the listener echo re-parses
-          // the updated widgets (mirrors the orbit-drag pattern).
+          // Write fresh state BEFORE emitting so _emitEvent's save_changes()
+          // syncs the moved widget with the event (as the orbit drag does).
           _writeState();
           _emitEvent(p.id, 'pointer_move', planeDrag.id,
             { axis: ws.axis, position: ws.position, ..._pointerFields(e) });
@@ -9157,13 +9157,13 @@ fn fs(in : VsOut) -> @location(0) vec4<f32> {
   //    re-diff the ENTIRE stroke list on every tick — O(n²) over one stroke,
   //    which makes painting unusable.
   //  * CORRECTNESS — precisely because we do NOT write the panel trait during the
-  //    stroke, the trait stays STALE for its whole duration. Any unrelated
-  //    `save_changes()` (the `pointer_leave` emit as the cursor crosses the panel
-  //    edge — routine when painting near an edge — a key event, a Python-side
-  //    push) re-fires `change:panel_<id>_json`, which replaces `p.state`
-  //    wholesale from that stale value. A stroke accumulated in `p.state` is
-  //    silently wiped by it mid-drag. The scratch survives, and `drawOverlay2d`
-  //    prefers it, so the stroke also survives the redraw that echo triggers.
+  //    stroke, the trait stays STALE for its whole duration. A Python-side push
+  //    of the panel fires `change:panel_<id>_json`, which replaces `p.state`
+  //    wholesale from a value that has never seen the stroke. A stroke
+  //    accumulated in `p.state` is silently wiped by it mid-drag. The scratch
+  //    survives, and `drawOverlay2d` prefers it, so the stroke also survives
+  //    the redraw that push triggers. (The iframe model shim used to re-fire
+  //    every listener on any `save_changes()`, which made this routine.)
   //
   // Same shape as the inset drag: `_doInsetDrag` mutates live, `_endInsetDrag`
   // emits once (see `inset_geometry_change` in figure/_figure.py).
