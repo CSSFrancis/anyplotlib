@@ -160,8 +160,8 @@ const STATE = {state_json};
 // null → no Pyodide wiring (plain notebook / static docs embed).
 const FIG_ID = {fig_id_json};
 
-// Loop-prevention flag: set while applying a parent-originated update so
-// set() doesn't double-fire callbacks that save_changes() will also fire.
+// Set while applying a parent-originated update: set() then defers its
+// listeners to save_changes(), which fires each touched key once.
 let _fromParent = false;
 // Dirty flag: true only when model.set('event_json', ...) was called in the
 // current transaction.
@@ -183,7 +183,8 @@ function makeModel(state) {{
   // (untouched, stale) trait and overwrites p.state wholesale — silently
   // reverting the very widget edit event_json just applied, in the same
   // synchronous cascade. Only the _fromParent path needs tracking — the
-  // local (!_fromParent) path already fires synchronously in set() itself.
+  // local (!_fromParent) path fires synchronously in set() itself, and its
+  // save_changes() fires nothing.
   const _parentDirty = new Set();
   return {{
     get(key)      {{ return _data[key]; }},
@@ -213,15 +214,14 @@ function makeModel(state) {{
           if (_cbs[ev]) for (const cb of [..._cbs[ev]]) try {{ cb({{ new: _data[key] }}); }} catch(_) {{}}
         }}
         for (const cb of [..._anyCbs]) try {{ cb(); }} catch(_) {{}}
-      }} else {{
-        // Local (!_fromParent) path — unchanged: set() already fired
-        // synchronously per-key, so this refires the full table (matches the
-        // pre-existing local-set behaviour; harmless since _cbs entries are
-        // typically no-ops for a key that hasn't just changed).
-        for (const [ev, cbs] of Object.entries(_cbs))
-          for (const cb of cbs) try {{ cb({{ new: _data[ev.slice(7)] }}); }} catch(_) {{}}
-        for (const cb of _anyCbs) try {{ cb(); }} catch(_) {{}}
       }}
+      // Local (!_fromParent) path: set() already fired each changed key's
+      // listeners synchronously, so there is nothing left to fire, as in
+      // anywidget, where save_changes() only syncs. Re-firing the whole _cbs
+      // table here is not harmless: every listener re-reads its trait, so one
+      // orbit-drag mousemove (whose _emitEvent ends in save_changes()) re-parsed
+      // each panel's geometry JSON and drew the 3-D panel a second time, and a
+      // stale panel trait replaced p.state, reverting interaction state.
       // Forward interaction events to the parent-page Pyodide instance.
       if (!_fromParent && FIG_ID && window.parent !== window && _eventJsonDirty) {{
         _eventJsonDirty = false;

@@ -4228,7 +4228,7 @@ function render({ model, el, onResize, onReadout }) {
   function _texEnsure(p, url) {
     const cache = (p._3dTex ||= {});
     if (cache.url === url) return cache.ready ? cache : null;
-    cache.url = url; cache.ready = false; cache.img = null;
+    cache.url = url; cache.ready = false; cache.img = null; cache.gen = (cache.gen || 0) + 1;
     if (!url) return null;
     const img = new Image();
     img.onload = () => {
@@ -5635,8 +5635,8 @@ fn fs(in : VsOut) -> @location(0) vec4<f32> {
 
   function _gpuUploadSurface(p, tex) {
     const g = p._gpuObj, st = p.state, device = g.device;
-    const key = (st.vertices_b64 || '') + '|' + (st.faces_b64 || '')
-              + '|' + (st.texture_uv_b64 || '');
+    // By draw3d's decode generation: joining and comparing MBs of base64 per frame cost more than the draw.
+    const key = p._3dGeomGen;
     if (g.geomKey !== key) {
       g.geomKey = key;
       for (const b of ['posBuf', 'uvBuf', 'nrmBuf', 'idxBuf']) {
@@ -5694,7 +5694,7 @@ fn fs(in : VsOut) -> @location(0) vec4<f32> {
     }
 
     // Texture: uploaded from the decoded <img>, with a full mip chain.
-    if (g.texKey !== tex.url) {
+    if (g.texKey !== tex.gen) {
       const lim = device.limits.maxTextureDimension2D || 8192;
       if (tex.tw > lim || tex.th > lim) {
         throw new Error(`texture ${tex.tw}x${tex.th} exceeds the device limit ${lim}`);
@@ -5708,7 +5708,7 @@ fn fs(in : VsOut) -> @location(0) vec4<f32> {
       device.queue.copyExternalImageToTexture(
         { source: tex.img }, { texture: g.texture }, [tex.tw, tex.th]);
       _gpuGenerateMips(device, g.texture, 'rgba8unorm', levels);
-      g.texKey = tex.url;
+      g.texKey = tex.gen;
       g.bindGroup = device.createBindGroup({
         layout: g.pipeline.getBindGroupLayout(0),
         entries: [
@@ -5756,10 +5756,10 @@ fn fs(in : VsOut) -> @location(0) vec4<f32> {
 
   function _gpuUploadGeometry(p) {
     const g = p._gpuObj, st = p.state, device = g.device;
-    // Key on BOTH geometry and colours: the orthoslice explorer recolours
-    // voxels via set_point_colors with the vertex set unchanged, so caching
-    // on vertices_b64 alone would reuse a stale colour buffer.
-    const key = (st.vertices_b64 || '') + '|' + (st.point_colors_b64 || '');
+    // Key on BOTH geometry and colours (the orthoslice explorer recolours
+    // voxels with the vertex set unchanged), by decode generation rather than
+    // by the base64 strings, which would be joined and compared every frame.
+    const key = p._3dGeomGen + '|' + p._3dColorGen;
     if (g.geomKey === key && g.posBuf) return;
     g.geomKey = key;
     if (g.posBuf) g.posBuf.destroy();
@@ -6021,7 +6021,7 @@ fn fs(in : VsOut) -> @location(0) vec4<f32> {
     const fKey = st.faces_b64    || '';
     const zKey = st.z_values_b64 || '';
     if (p._3dVertsKey !== vKey) {
-      p._3dVertsKey = vKey;
+      p._3dVertsKey = vKey; p._3dGeomGen = (p._3dGeomGen || 0) + 1;
       p._voxGen = (p._voxGen || 0) + 1;   // invalidates voxel projection cache
       if (vKey) {
         const vf = _decodeF32(vKey);
@@ -6032,7 +6032,7 @@ fn fs(in : VsOut) -> @location(0) vec4<f32> {
       } else { p._3dVerts = st.vertices || []; }
     }
     if (p._3dFacesKey !== fKey) {
-      p._3dFacesKey = fKey;
+      p._3dFacesKey = fKey; p._3dGeomGen = (p._3dGeomGen || 0) + 1;
       if (fKey) {
         const ff = _decodeI32(fKey);
         const nf = ff.length / 3;
@@ -6048,7 +6048,7 @@ fn fs(in : VsOut) -> @location(0) vec4<f32> {
     }
     const uvKey = st.texture_uv_b64 || '';
     if (p._3dUVKey !== uvKey) {
-      p._3dUVKey = uvKey;
+      p._3dUVKey = uvKey; p._3dGeomGen = (p._3dGeomGen || 0) + 1;
       p._3dUV = uvKey ? _decodeF32(uvKey) : null;
     }
     const verts = p._3dVerts  || [];
@@ -6156,7 +6156,7 @@ fn fs(in : VsOut) -> @location(0) vec4<f32> {
       // is skipped in GPU mode).
       const pcKey = st.point_colors_b64 || '';
       if (p._3dPColKey !== pcKey) {
-        p._3dPColKey = pcKey;
+        p._3dPColKey = pcKey; p._3dColorGen = (p._3dColorGen || 0) + 1;
         if (pcKey) {
           const bin = atob(pcKey);
           const buf = new Uint8Array(bin.length);
@@ -6468,7 +6468,7 @@ fn fs(in : VsOut) -> @location(0) vec4<f32> {
       // Optional per-point colours: b64-encoded uint8 RGB triplets
       const pcKey = st.point_colors_b64 || '';
       if (p._3dPColKey !== pcKey) {
-        p._3dPColKey = pcKey;
+        p._3dPColKey = pcKey; p._3dColorGen = (p._3dColorGen || 0) + 1;
         p._3dPColUniq = null;
         if (pcKey) {
           const bin = atob(pcKey);
@@ -6499,7 +6499,7 @@ fn fs(in : VsOut) -> @location(0) vec4<f32> {
       // plane widget's slice render at voxel_slice_alpha (more opaque).
       const pcKey = st.point_colors_b64 || '';
       if (p._3dPColKey !== pcKey) {
-        p._3dPColKey = pcKey;
+        p._3dPColKey = pcKey; p._3dColorGen = (p._3dColorGen || 0) + 1;
         p._3dPColUniq = null;
         if (pcKey) {
           const bin = atob(pcKey);
@@ -6974,8 +6974,8 @@ fn fs(in : VsOut) -> @location(0) vec4<f32> {
           ws.position = Math.max(planeDrag.lo,
             Math.min(planeDrag.hi, planeDrag.start + delta));
           draw3d(p);
-          // Write fresh state BEFORE emitting so the listener echo re-parses
-          // the updated widgets (mirrors the orbit-drag pattern).
+          // Write fresh state BEFORE emitting so _emitEvent's save_changes()
+          // syncs the moved widget with the event (as the orbit drag does).
           _writeState();
           _emitEvent(p.id, 'pointer_move', planeDrag.id,
             { axis: ws.axis, position: ws.position, ..._pointerFields(e) });
@@ -9157,13 +9157,13 @@ fn fs(in : VsOut) -> @location(0) vec4<f32> {
   //    re-diff the ENTIRE stroke list on every tick — O(n²) over one stroke,
   //    which makes painting unusable.
   //  * CORRECTNESS — precisely because we do NOT write the panel trait during the
-  //    stroke, the trait stays STALE for its whole duration. Any unrelated
-  //    `save_changes()` (the `pointer_leave` emit as the cursor crosses the panel
-  //    edge — routine when painting near an edge — a key event, a Python-side
-  //    push) re-fires `change:panel_<id>_json`, which replaces `p.state`
-  //    wholesale from that stale value. A stroke accumulated in `p.state` is
-  //    silently wiped by it mid-drag. The scratch survives, and `drawOverlay2d`
-  //    prefers it, so the stroke also survives the redraw that echo triggers.
+  //    stroke, the trait stays STALE for its whole duration. A Python-side push
+  //    of the panel fires `change:panel_<id>_json`, which replaces `p.state`
+  //    wholesale from a value that has never seen the stroke. A stroke
+  //    accumulated in `p.state` is silently wiped by it mid-drag. The scratch
+  //    survives, and `drawOverlay2d` prefers it, so the stroke also survives
+  //    the redraw that push triggers. (The iframe model shim used to re-fire
+  //    every listener on any `save_changes()`, which made this routine.)
   //
   // Same shape as the inset drag: `_doInsetDrag` mutates live, `_endInsetDrag`
   // emits once (see `inset_geometry_change` in figure/_figure.py).

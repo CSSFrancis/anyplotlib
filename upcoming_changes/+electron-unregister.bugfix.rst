@@ -1,0 +1,1 @@
+Fixed figures registered with the Electron bridge never being released: closing a figure with :meth:`~anyplotlib.Figure.close` now unregisters it and removes its trait observers, so a closed figure can be garbage collected and stops sending updates.
