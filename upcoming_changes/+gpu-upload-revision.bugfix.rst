@@ -1,0 +1,1 @@
+Fixed WebGPU 3-D panels joining and comparing their whole base64 geometry on every frame to decide whether to re-upload it, which made redraws of large surfaces and point clouds slow; uploads are now keyed on a revision bumped when the geometry, colors or texture change.
