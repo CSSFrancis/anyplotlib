@@ -10,6 +10,29 @@ Fragment files in ``upcoming_changes/`` are assembled into this file by
 
 .. towncrier release notes start
 
+0.11.1 (2026-12-07)
+===================
+
+New Features
+------------
+
+- :meth:`Plot2D.reset_tile_band` forgets the band tile-mode pixels are encoded over, so the next frame brings its own: for a plot that starts showing a different dataset, whose range the held band would clip (a binned view drew black).
+
+
+Bug Fixes
+---------
+
+- Fixed WebGPU 3-D panels joining and comparing their whole base64 geometry on every frame to decide whether to re-upload it, which made redraws of large surfaces and point clouds slow; uploads are now keyed on a revision bumped when the geometry, colors or texture change.
+- Fixed figures registered with the Electron bridge never being released: closing a figure with :meth:`~anyplotlib.Figure.close` now unregisters it and removes its trait observers, so a closed figure can be garbage collected and stops sending updates.
+- Fixed the standalone and Electron figure page re-running every change listener on each ``save_changes()``, which made a 3-D orbit drag re-read the panel's geometry and draw the panel twice per pointer move, and could revert interaction state from a stale panel trait.
+
+
+Maintenance
+-----------
+
+- Upgraded the test and docs builds to Playwright 1.65, which installs Chromium on Ubuntu 26.04, and restored the inset screenshot tests, which had silently skipped since they moved.
+
+
 0.11.0 (2026-10-23)
 ===================
 
